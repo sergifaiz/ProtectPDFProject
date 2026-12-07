@@ -6,7 +6,6 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from protect import batch
-from demo import create_demo
 
 
 class Window:
@@ -15,14 +14,14 @@ class Window:
         self.folder = None
         self.messages = Queue()
         root.title("PDF Protect")
+        if os.name == "nt":
+            root.iconbitmap(default=str(Path(__file__).with_name("penguin.ico")))
         root.minsize(560, 340)
         panel = ttk.Frame(root, padding=22)
         panel.pack(expand=True, fill="both")
         ttk.Label(panel, text="PDF Protect", font=("Segoe UI", 20, "bold")).pack(anchor="w")
-        self.choose = ttk.Button(panel, text="Choose batch folder…", command=self.select)
+        self.choose = ttk.Button(panel, text="Choose folder…", command=self.select)
         self.choose.pack(anchor="w", pady=8)
-        self.demo = ttk.Button(panel, text="Create test batch…", command=self.sample)
-        self.demo.pack(anchor="w", pady=(0, 8))
         self.path = ttk.Label(panel, text="Select the folder containing Register.xlsx and Input.", wraplength=500)
         self.path.pack(anchor="w")
         self.status = ttk.Label(panel, text="")
@@ -37,26 +36,15 @@ class Window:
                                command=lambda: os.startfile(self.folder / "Protected"))
         self.open.pack(side="right")
 
-    def sample(self):
-        parent = filedialog.askdirectory(title="Where should the demo folder be created?")
-        if parent:
-            try:
-                self.folder = create_demo(parent)
-            except OSError as error:
-                self.status.config(text=str(error))
-                return
-            self.path.config(text=str(self.folder))
-            self.start(False)
-
     def select(self):
-        chosen = filedialog.askdirectory(title="Choose batch folder")
+        chosen = filedialog.askdirectory(title="Choose folder")
         if chosen:
             self.folder = Path(chosen)
             self.path.config(text=chosen)
             self.start(False)
 
     def start(self, write):
-        for button in (self.choose, self.demo, self.run, self.open):
+        for button in (self.choose, self.run, self.open):
             button.config(state="disabled")
         self.root.protocol("WM_DELETE_WINDOW", self.root.bell)
         self.status.config(text="Protecting PDFs…" if write else "Checking register…")
@@ -81,7 +69,6 @@ class Window:
             return
         self.root.protocol("WM_DELETE_WINDOW", self.root.destroy)
         self.choose.config(state="normal")
-        self.demo.config(state="normal")
         if isinstance(result, Exception):
             self.status.config(text="Check the batch folder and try again.")
             issues = [str(result)]
@@ -90,7 +77,7 @@ class Window:
             label = "protected" if write else "ready"
             self.status.config(text=f"{count} of {total} register rows {label}   |   {len(issues)} issues")
             if count and not write:
-                self.run.config(state="normal", text=f"Protect {count} PDFs")
+                self.run.config(state="normal", text=f"Protect {count} PDF{'s' if count != 1 else ''}")
             if write and count:
                 self.open.config(state="normal")
         self.notes.config(state="normal")

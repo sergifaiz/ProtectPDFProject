@@ -55,13 +55,14 @@ def batch(folder, write=False):
         for name_cell, ic_cell, status_cell in rows:
             name = str(name_cell.value or "").strip()
             key = name.casefold()
-            ic = ic_cell.value
+            value = ic_cell.value
+            ic = str(value) if ic_cell.data_type in ("s", "n") and value is not None else ""
             if not name or key not in files:
                 status = "PDF missing from Input"
             elif names[key] > 1:
                 status = "Duplicate filename in register"
-            elif not isinstance(ic, str) or not (len(ic) == 12 and ic.isascii() and ic.isdigit()):
-                status = "IC must be 12 digits stored as text"
+            elif not ic.strip():
+                status = "Enter an IC as text or a number"
             else:
                 status = "Ready"
                 if write:
