@@ -11,12 +11,26 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt pyinstaller
-      - run: python -m PyInstaller --onefile --windowed --collect-all cryptography --name PDFProtect app.py
-      - shell: pwsh
+      - run: python -m PyInstaller --onedir --windowed --collect-all cryptography --name PDFProtect app.py
+      - name: Verify packaged executable displays PDF Protect
+        shell: pwsh
         run: |
-          python -c "from app import Window; import tkinter as tk; root=tk.Tk(); Window(root); root.update(); root.destroy()"
-          Copy-Item README.md dist
+          $app = Start-Process ".\dist\PDFProtect\PDFProtect.exe" -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(60)
+            do {
+              Start-Sleep -Milliseconds 250
+              $app.Refresh()
+              if ($app.HasExited) { throw "Executable exited before showing its window." }
+              if ($app.MainWindowTitle -eq "PDF Protect" -and $app.Responding) { break }
+            } while ((Get-Date) -lt $deadline)
+            if ($app.MainWindowTitle -ne "PDF Protect" -or !$app.Responding) { throw "No responsive PDF Protect window." }
+            Write-Host "Verified responsive PDF Protect window from packaged EXE."
+          } finally {
+            if (!$app.HasExited) { Stop-Process -Id $app.Id }
+          }
+          Copy-Item README.md dist/PDFProtect
       - uses: actions/upload-artifact@v4
         with:
           name: PDFProtect-Windows
-          path: dist/
+          path: dist/PDFProtect/
