@@ -1,6 +1,6 @@
 # PDF Protect for Windows
 
-Download the PDFProtect-Windows artifact from a successful **Build Windows app** run under **Actions**. Extract the ZIP. Launch PDFProtect.exe and click Create test batch. Choose where to save the three generated sample PDFs and register. Click Protect PDFs and then Open Protected folder. Sample001.pdf opens with the fictional password 009900000001. Sample002 and Sample003 use the same pattern ending in 2 and 3.
+Download the PDFProtect-Windows artifact from a successful **Build Windows app** run under **Actions**. Extract the whole ZIP into a new folder. Keep _internal alongside PDFProtect.exe. Launch PDFProtect.exe and click Create test batch. Choose where to save the three generated sample PDFs and register. Click Protect PDFs and then Open Protected folder. Sample001.pdf opens with the fictional password 009900000001. Sample002 and Sample003 use the same pattern ending in 2 and 3.
 
 ## From VS Code
 
@@ -11,7 +11,7 @@ After pulling, open the project in your existing workspace. In the PowerShell te
 .\.venv\Scripts\python.exe .\app.py
 ```
 
-For local Windows packaging double-click Build-Windows.cmd. Distribute dist/PDFProtect.exe. Building requires Python. Recipients running the packaged app do not need Python.
+For local Windows packaging double-click Build-Windows.cmd. Zip and distribute the entire dist/PDFProtect folder, including _internal. Building requires Python. Recipients running the packaged app do not need Python.
 
 ## Your batch
 
