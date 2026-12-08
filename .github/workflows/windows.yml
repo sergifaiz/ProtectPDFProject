@@ -20,6 +20,7 @@ jobs:
       - name: Verify packaged executable displays PDF Protect
         shell: pwsh
         run: |
+          $startup = [Diagnostics.Stopwatch]::StartNew()
           $app = Start-Process ".\dist\PDFProtect\PDFProtect.exe" -PassThru
           try {
             $deadline = (Get-Date).AddSeconds(60)
@@ -30,7 +31,7 @@ jobs:
               if ($app.MainWindowTitle -eq "PDF Protect" -and $app.Responding) { break }
             } while ((Get-Date) -lt $deadline)
             if ($app.MainWindowTitle -ne "PDF Protect" -or !$app.Responding) { throw "No responsive PDF Protect window." }
-            Write-Host "Verified responsive PDF Protect window from packaged EXE."
+            Write-Host "Responsive window observed after $($startup.ElapsedMilliseconds) ms."
           } finally {
             if (!$app.HasExited) { Stop-Process -Id $app.Id }
           }

@@ -8,8 +8,9 @@ if not exist "%BASE%" set "BASE=python"
 echo Preparing local Python environment...
 "%BASE%" -m venv .venv || goto failed
 :packages
-"%PY%" -c "import openpyxl, pypdf, cryptography" >nul 2>&1
-if not errorlevel 1 goto launch
+for %%P in (openpyxl pypdf cryptography) do if not exist ".venv\Lib\site-packages\%%P\__init__.py" goto install
+goto launch
+:install
 "%PY%" -m pip install -r requirements.txt || goto failed
 :launch
 echo Opening PDF Protect from "%CD%"...

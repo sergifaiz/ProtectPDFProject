@@ -6,8 +6,6 @@ from queue import Empty, Queue
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from protect import batch
-
 
 class Window:
     def __init__(self, root):
@@ -55,6 +53,8 @@ class Window:
 
         def work():
             try:
+                from protect import batch
+
                 self.messages.put(batch(self.folder, write))
             except Exception as error:
                 self.messages.put(error)
