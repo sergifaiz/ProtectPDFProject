@@ -5,6 +5,7 @@ from tempfile import NamedTemporaryFile
 
 from openpyxl import load_workbook
 from pypdf import PdfWriter
+from pypdf.errors import DependencyError
 
 
 @contextmanager
@@ -69,6 +70,8 @@ def batch(folder, write=False):
                     try:
                         kunci_pdf(files[key], output / files[key].name, ic)
                         status = "Protected"
+                    except DependencyError as error:
+                        raise RuntimeError(f"PDF dependency unavailable: {error}") from error
                     except Exception as error:
                         status = f"Could not protect PDF ({type(error).__name__})"
                 if status in ("Ready", "Protected"):

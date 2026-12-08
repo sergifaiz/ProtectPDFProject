@@ -1,4 +1,5 @@
 import os
+import sys
 import threading
 from pathlib import Path
 from queue import Empty, Queue
@@ -86,6 +87,10 @@ class Window:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--test-encryption"]:
+        from verify_batch import verify_batch
+        verify_batch()
+        sys.exit(0)
     root = tk.Tk()
     Window(root)
     root.mainloop()
