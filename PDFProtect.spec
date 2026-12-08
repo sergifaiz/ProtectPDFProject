@@ -1,9 +1,13 @@
 # -*- mode: python ; coding: utf-8 -*-
+from PyInstaller.utils.hooks import collect_submodules
 from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import copy_metadata
 
 datas = [('penguin.ico', '.')]
 binaries = []
-hiddenimports = []
+hiddenimports = ['_cffi_backend']
+datas += copy_metadata('cryptography')
+hiddenimports += collect_submodules('pypdf._crypt_providers')
 tmp_ret = collect_all('cryptography')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 

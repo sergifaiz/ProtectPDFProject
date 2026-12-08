@@ -1,97 +1,97 @@
 from collections import Counter
-from contextlib import contextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from openpyxl import load_workbook
 from pypdf import PdfWriter
-from pypdf.errors import DependencyError
 
 
-@contextmanager
-def temporary_output(destination):
-    with NamedTemporaryFile(dir=destination.parent, delete=False) as temp:
-        path = Path(temp.name)
+folder_projek = Path(__file__).resolve().parent
+folder_input = folder_projek / "Input"
+folder_output = folder_projek / "Protected"
+fail_excel = folder_projek / "Register.xlsx"
+
+
+def kunci_pdf(fail_asal, fail_output, ic):
+    # Tulis ke fail sementara supaya output lama kekal jika proses gagal.
+    with NamedTemporaryFile(dir=folder_output, suffix=".tmp", delete=False) as temp:
+        fail_sementara = Path(temp.name)
+
     try:
-        yield path
-        path.replace(destination)
-    finally:
-        path.unlink(missing_ok=True)
-
-
-def kunci_pdf(source, output, ic):
-    with temporary_output(output) as temp:
-        writer = PdfWriter(clone_from=source)
+        writer = PdfWriter(clone_from=fail_asal)
         try:
             writer.encrypt(user_password=ic, algorithm="AES-256")
-            writer.write(temp)
+            writer.write(fail_sementara)
         finally:
             writer.close()
 
-
-def batch(folder, write=False):
-    book = folder / "Register.xlsx"
-    inputs = folder / "Input"
-    output = folder / "Protected"
-    if not book.is_file() or not inputs.is_dir():
-        raise ValueError("Choose the folder containing Register.xlsx and Input.")
-    if (folder / "~$Register.xlsx").exists():
-        raise ValueError("Close Register.xlsx in Excel and try again.")
-    wb = load_workbook(book)
-    try:
-        if "Register" not in wb.sheetnames:
-            raise ValueError("Rename the worksheet to Register.")
-        sheet = wb["Register"]
-        if [str(sheet.cell(1, i).value).strip().lower() for i in (1, 2, 3)] != ["namadocument.pdf", "ic", "status"]:
-            raise ValueError("Expected row 1: namadocument.pdf, ic, status.")
-        rows = [r for r in sheet.iter_rows(min_row=2, max_col=3)
-                if r[0].value is not None or r[1].value is not None]
-        names = Counter(str(r[0].value or "").strip().casefold() for r in rows)
-        files = {p.name.casefold(): p for p in inputs.iterdir()
-                 if p.is_file() and p.suffix.lower() == ".pdf"}
-        details = []
-        ready = 0
-        if write:
-            output.mkdir(exist_ok=True)
-        for name_cell, ic_cell, status_cell in rows:
-            name = str(name_cell.value or "").strip()
-            key = name.casefold()
-            value = ic_cell.value
-            ic = str(value) if ic_cell.data_type in ("s", "n") and value is not None else ""
-            if not name or key not in files:
-                status = "PDF missing from Input"
-            elif names[key] > 1:
-                status = "Duplicate filename in register"
-            elif not ic.strip():
-                status = "Enter an IC as text or a number"
-            else:
-                status = "Ready"
-                if write:
-                    try:
-                        kunci_pdf(files[key], output / files[key].name, ic)
-                        status = "Protected"
-                    except DependencyError as error:
-                        raise RuntimeError(f"PDF dependency unavailable: {error}") from error
-                    except Exception as error:
-                        status = f"Could not protect PDF ({type(error).__name__})"
-                if status in ("Ready", "Protected"):
-                    ready += 1
-            if status not in ("Ready", "Protected"):
-                details.append(f"Row {name_cell.row} | {name or '(blank)'} | {status}")
-            if write:
-                status_cell.value = status
-        for key in sorted(files.keys() - names.keys()):
-            details.append(f"{files[key].name} | Missing register row")
-        if write:
-            with temporary_output(book) as temp:
-                wb.save(temp)
-        return len(rows), ready, details
+        fail_sementara.replace(fail_output)
     finally:
-        wb.close()
+        fail_sementara.unlink(missing_ok=True)
+
+
+def main():
+    if not fail_excel.is_file():
+        raise SystemExit("Register.xlsx tak dijumpai dalam folder projek.")
+
+    if not folder_input.is_dir():
+        raise SystemExit("Folder Input tak dijumpai.")
+
+    if (folder_projek / "~$Register.xlsx").exists():
+        raise SystemExit("Tutup Register.xlsx dalam Excel, kemudian run semula.")
+
+    folder_output.mkdir(exist_ok=True)
+    excel = load_workbook(fail_excel)
+
+    try:
+        sheet = excel["Register"]
+        # A = nama PDF, B = IC, C = status
+        baris_excel = [
+            row for row in sheet.iter_rows(min_row=2, max_col=3)
+            if row[0].value is not None or row[1].value is not None
+        ]
+
+        # Nama berganda boleh menyebabkan dua IC menulis ke PDF yang sama.
+        bilangan_nama = Counter(
+            str(row[0].value or "").strip().casefold() for row in baris_excel
+        )
+
+        berjaya = 0
+
+        for sel_nama, sel_ic, sel_status in baris_excel:
+            nama_pdf = str(sel_nama.value or "").strip()
+            ic = sel_ic.value
+
+            if not nama_pdf:
+                status = "Nama PDF kosong"
+            elif Path(nama_pdf).name != nama_pdf or not nama_pdf.lower().endswith(".pdf"):
+                status = "Nama PDF tidak sah"
+            elif bilangan_nama[nama_pdf.casefold()] > 1:
+                status = "Nama PDF berganda"
+            elif not isinstance(ic, str) or not (
+                len(ic) == 12 and ic.isascii() and ic.isdigit()
+            ):
+                status = "Semak IC: perlu 12 digit dalam format Text"
+            elif not (folder_input / nama_pdf).is_file():
+                status = "PDF tidak dijumpai"
+            else:
+                try:
+                    kunci_pdf(folder_input / nama_pdf, folder_output / nama_pdf, ic)
+                    status = "Protected"
+                    berjaya += 1
+                except Exception as error:
+                    status = f"Gagal: {type(error).__name__}"
+                    print(f"  Sebab: {error}")
+
+            sel_status.value = status
+            print(f"Baris {sel_nama.row} | {nama_pdf} | {status}")
+
+        excel.save(fail_excel)
+        print(f"\nSiap. {berjaya}/{len(baris_excel)} PDF Protected successfully.")
+
+    finally:
+        excel.close()
 
 
 if __name__ == "__main__":
-    total, done, issues = batch(Path(__file__).resolve().parent, write=True)
-    print(f"Protected: {done}/{total}")
-    for issue in issues:
-        print(issue)
+    main()
