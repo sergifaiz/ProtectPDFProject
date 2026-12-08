@@ -12,6 +12,12 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt pyinstaller
       - run: python -m PyInstaller --noconfirm --clean --onedir --windowed --icon penguin.ico --add-data "penguin.ico:." --collect-all cryptography --copy-metadata cryptography --collect-submodules pypdf._crypt_providers --hidden-import _cffi_backend --name PDFProtect app.py
+      - name: Verify the packaged window finishes checking 50 rows
+        shell: pwsh
+        run: |
+          python -c "from pathlib import Path; from openpyxl import Workbook; p=Path('preview-fixture'); (p/'Input').mkdir(parents=True); w=Workbook(); s=w.active; s.title='Register'; s.append(['namadocument.pdf','ic','status']); [(s.append([f'{i}.pdf',str(i),None]),(p/'Input'/f'{i}.pdf').touch()) for i in range(50)]; w.save(p/'Register.xlsx')"
+          $test = Start-Process ".\dist\PDFProtect\PDFProtect.exe" -ArgumentList "--test-preview preview-fixture" -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw "Register preview did not enable Protect PDFs." }
       - name: Verify 50 encrypted PDFs with the packaged runtime
         shell: pwsh
         run: |

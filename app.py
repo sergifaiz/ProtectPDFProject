@@ -45,7 +45,7 @@ class Window:
     def start(self, write):
         for button in (self.choose, self.run, self.open):
             button.config(state="disabled")
-        self.root.protocol("WM_DELETE_WINDOW", self.root.bell)
+        self.root.protocol("WM_DELETE_WINDOW", self.root.bell if write else self.root.destroy)
         self.status.config(text="Protecting PDFs…" if write else "Checking register…")
         self.notes.config(state="normal")
         self.notes.delete("1.0", "end")
@@ -55,7 +55,7 @@ class Window:
             try:
                 from protect import batch
 
-                self.messages.put(batch(self.folder, write))
+                self.messages.put(batch(self.folder, write, progress=self.messages.put))
             except Exception as error:
                 self.messages.put(error)
 
@@ -67,6 +67,10 @@ class Window:
             result = self.messages.get_nowait()
         except Empty:
             self.root.after(100, self.finish, write)
+            return
+        if isinstance(result, str):
+            self.status.config(text=result)
+            self.root.after(10, self.finish, write)
             return
         self.root.protocol("WM_DELETE_WINDOW", self.root.destroy)
         self.choose.config(state="normal")
@@ -92,5 +96,22 @@ if __name__ == "__main__":
         verify_batch()
         sys.exit(0)
     root = tk.Tk()
-    Window(root)
+    window = Window(root)
+    if len(sys.argv) == 3 and sys.argv[1] == "--test-preview":
+        from time import monotonic
+        deadline = monotonic() + 45
+        window.folder = Path(sys.argv[2])
+        window.start(False)
+
+        def check_preview():
+            if window.run.instate(["!disabled"]) or monotonic() >= deadline:
+                root.quit()
+            else:
+                root.after(100, check_preview)
+
+        root.after(100, check_preview)
+        root.mainloop()
+        passed = window.run.instate(["!disabled"]) and window.status.cget("text").startswith("50 of 50 register rows ready")
+        root.destroy()
+        sys.exit(0 if passed else 1)
     root.mainloop()

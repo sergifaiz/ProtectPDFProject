@@ -3,9 +3,6 @@ from contextlib import contextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from openpyxl import load_workbook
-from pypdf import PdfWriter
-from pypdf.errors import DependencyError
 
 
 @contextmanager
@@ -20,6 +17,8 @@ def temporary_output(destination):
 
 
 def kunci_pdf(source, output, ic):
+    from pypdf import PdfWriter
+
     with temporary_output(output) as temp:
         writer = PdfWriter(clone_from=source)
         try:
@@ -29,7 +28,7 @@ def kunci_pdf(source, output, ic):
             writer.close()
 
 
-def batch(folder, write=False):
+def batch(folder, write=False, progress=None):
     book = folder / "Register.xlsx"
     inputs = folder / "Input"
     output = folder / "Protected"
@@ -37,14 +36,23 @@ def batch(folder, write=False):
         raise ValueError("Choose the folder containing Register.xlsx and Input.")
     if (folder / "~$Register.xlsx").exists():
         raise ValueError("Close Register.xlsx in Excel and try again.")
-    wb = load_workbook(book)
+    if progress:
+        progress("Loading Excel reader…")
+    from openpyxl import load_workbook
+    if write:
+        from pypdf.errors import DependencyError
+    if progress:
+        progress("Reading Register.xlsx…")
+    wb = load_workbook(book, read_only=not write)
     try:
         if "Register" not in wb.sheetnames:
             raise ValueError("Rename the worksheet to Register.")
         sheet = wb["Register"]
         if [str(sheet.cell(1, i).value).strip().lower() for i in (1, 2, 3)] != ["namadocument.pdf", "ic", "status"]:
             raise ValueError("Expected row 1: namadocument.pdf, ic, status.")
-        rows = [r for r in sheet.iter_rows(min_row=2, max_col=3)
+        if progress:
+            progress("Matching register rows with Input…")
+        rows = [ r for r in sheet.iter_rows(min_row=2, max_col=3)
                 if r[0].value is not None or r[1].value is not None]
         names = Counter(str(r[0].value or "").strip().casefold() for r in rows)
         files = {p.name.casefold(): p for p in inputs.iterdir()
@@ -77,7 +85,7 @@ def batch(folder, write=False):
                 if status in ("Ready", "Protected"):
                     ready += 1
             if status not in ("Ready", "Protected"):
-                details.append(f"Row {name_cell.row} | {name or '(blank)'} | {status}")
+                details.append(f"Row {next(cell.row for cell in (name_cell, ic_cell) if cell.value is not None)} | {name or '(blank)'} | {status}")
             if write:
                 status_cell.value = status
         for key in sorted(files.keys() - names.keys()):
