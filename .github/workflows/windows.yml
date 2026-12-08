@@ -40,3 +40,29 @@ jobs:
         with:
           name: PDFProtect-Windows
           path: dist/PDFProtect/
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Deploy verified Windows distribution'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Replace only the packaged app directory
+        run: rm -rf -- dist/PDFProtect
+      - uses: actions/download-artifact@v4
+        with:
+          name: PDFProtect-Windows
+          path: dist/PDFProtect
+      - name: Publish verified files to main
+        run: |
+          test -s dist/PDFProtect/PDFProtect.exe
+          test -d dist/PDFProtect/_internal
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f -A -- dist/PDFProtect
+          if ! git diff --cached --quiet; then
+            git commit -m "Update dist with tested Windows build"
+            git push origin HEAD:main
+          fi
